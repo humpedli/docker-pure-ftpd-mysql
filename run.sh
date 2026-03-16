@@ -1,6 +1,8 @@
 #!/bin/bash
 
 # mysql configuration
+# sadly, md5 support was removed in 1.0.50 so this is a breaking change
+# password hash can be generated with openssl -6 "plainpw"
 cat << EOM > /etc/pure-ftpd/db/mysql.conf
 #MYSQLSocket        /var/run/mysqld/mysqld.sock
 MYSQLServer         ${MYSQL_HOST:-mysql}
@@ -8,7 +10,7 @@ MYSQLPort           ${MYSQL_PORT:-3306}
 MYSQLUser           ${MYSQL_USER:-pureftpd}
 MYSQLPassword       ${MYSQL_PASSWORD:-password}
 MYSQLDatabase       ${MYSQL_DATABASE:-pureftpd}
-MYSQLCrypt          md5
+MYSQLCrypt          crypt
 MYSQLGetPW          SELECT Password FROM ftpd WHERE User="\L" AND status="1" AND (ipaccess = "*" OR ipaccess LIKE "\R")
 MYSQLGetUID         SELECT Uid FROM ftpd WHERE User="\L" AND status="1" AND (ipaccess = "*" OR ipaccess LIKE "\R")
 MYSQLGetGID         SELECT Gid FROM ftpd WHERE User="\L"AND status="1" AND (ipaccess = "*" OR ipaccess LIKE "\R")
@@ -37,6 +39,7 @@ fi
 # start syslog service
 service syslog-ng start
 
+
 # run command
 # -l define login/mysql configuration
 # -J define TLS cypher
@@ -51,4 +54,5 @@ service syslog-ng start
 # -A chroot everyone
 # -B daemonize
 # -P external ip for passive mode
-/usr/sbin/pure-ftpd-mysql -l mysql:/etc/pure-ftpd/db/mysql.conf -E -O clf:/var/log/pure-ftpd/transfer.log -c 100 -C 100 -8 UTF-8 -u 30 -U 111:000 -p 30000:30059 -Y $TLS -H -A -B -P ${EXTERNAL_IP:-localhost} && tail -f /var/log/*.log
+mkdir -p /var/log/pure-ftpd && touch /var/log/pure-ftpd/transfer.log
+/usr/sbin/pure-ftpd-mysql -l mysql:/etc/pure-ftpd/db/mysql.conf -E -O clf:/var/log/pure-ftpd/transfer.log -c 100 -C 100 -u 30 -U 111:000 -p 30000:30059 -Y $TLS -H -A -B -P ${EXTERNAL_IP:-localhost} && tail -f /var/log/messages /var/log/pure-ftpd/transfer.log
